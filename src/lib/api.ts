@@ -256,3 +256,236 @@ export async function disconnectInstance(tenantId: string, instanceId: string) {
     { method: "POST", tenantId },
   );
 }
+
+// ============================================================================
+// CRM Types & API Helpers (Phase 5.3.1)
+// ============================================================================
+
+export type CrmFieldType =
+  | "TEXT"
+  | "TEXTAREA"
+  | "NUMBER"
+  | "EMAIL"
+  | "PHONE"
+  | "DATE"
+  | "DATETIME"
+  | "DROPDOWN"
+  | "MULTI_SELECT"
+  | "CHECKBOX"
+  | "URL";
+
+export interface CrmFieldOption {
+  value: string;
+  label: string;
+}
+
+export interface CrmFieldDefinition {
+  id: string;
+  tenantId: string;
+  fieldKey: string;
+  label: string;
+  fieldType: CrmFieldType;
+  isBuiltIn: boolean;
+  isEnabled: boolean;
+  isRequired: boolean;
+  displayOrder: number;
+  defaultValue: unknown;
+  options: CrmFieldOption[] | string[] | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CrmTag {
+  id: string;
+  tenantId?: string;
+  name: string;
+  color: string | null;
+  archivedAt: string | null;
+}
+
+export interface CrmContact {
+  id: string;
+  tenantId: string;
+  name: string;
+  phone: string;
+  email: string | null;
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  country: string | null;
+  company: string | null;
+  notes: string | null;
+  source: string;
+  customFields: Record<string, unknown>;
+  archivedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  tags: CrmTag[];
+}
+
+export async function listCrmFields(tenantId: string) {
+  const data = await apiRequest<{ fields: CrmFieldDefinition[] }>("/crm/fields", { tenantId });
+  return data.fields ?? [];
+}
+
+export async function createCrmField(
+  tenantId: string,
+  payload: {
+    fieldKey: string;
+    label: string;
+    fieldType: CrmFieldType;
+    isEnabled?: boolean;
+    isRequired?: boolean;
+    defaultValue?: unknown;
+    options?: Array<string | CrmFieldOption>;
+  },
+) {
+  return apiRequest<{ field: CrmFieldDefinition }>("/crm/fields", {
+    method: "POST",
+    tenantId,
+    body: payload,
+  });
+}
+
+export async function updateCrmField(
+  tenantId: string,
+  fieldId: string,
+  payload: {
+    label?: string;
+    isEnabled?: boolean;
+    isRequired?: boolean;
+    displayOrder?: number;
+    defaultValue?: unknown;
+    options?: Array<string | CrmFieldOption>;
+  },
+) {
+  return apiRequest<{ field: CrmFieldDefinition }>(`/crm/fields/${fieldId}`, {
+    method: "PATCH",
+    tenantId,
+    body: payload,
+  });
+}
+
+export async function reorderCrmFields(tenantId: string, fieldIds: string[]) {
+  return apiRequest<{ fields: CrmFieldDefinition[] }>("/crm/fields/reorder", {
+    method: "POST",
+    tenantId,
+    body: { fieldIds },
+  });
+}
+
+export async function deleteCrmField(tenantId: string, fieldId: string) {
+  return apiRequest<{ deleted: boolean; id: string }>(`/crm/fields/${fieldId}`, {
+    method: "DELETE",
+    tenantId,
+  });
+}
+
+export async function listCrmTags(tenantId: string, includeArchived = false) {
+  const qs = includeArchived ? "?includeArchived=true" : "";
+  const data = await apiRequest<{ tags: CrmTag[] }>(`/crm/tags${qs}`, { tenantId });
+  return data.tags ?? [];
+}
+
+export async function createCrmTag(
+  tenantId: string,
+  payload: { name: string; color?: string },
+) {
+  return apiRequest<{ tag: CrmTag }>("/crm/tags", {
+    method: "POST",
+    tenantId,
+    body: payload,
+  });
+}
+
+export async function archiveCrmTag(tenantId: string, tagId: string) {
+  return apiRequest<{ tag: CrmTag }>(`/crm/tags/${tagId}/archive`, {
+    method: "POST",
+    tenantId,
+  });
+}
+
+export async function listCrmContacts(
+  tenantId: string,
+  params: {
+    search?: string;
+    tagId?: string;
+    archived?: boolean;
+    page?: number;
+    limit?: number;
+  } = {},
+) {
+  const qs = new URLSearchParams();
+  if (params.search) qs.set("search", params.search);
+  if (params.tagId) qs.set("tagId", params.tagId);
+  if (params.archived) qs.set("archived", "true");
+  if (params.page) qs.set("page", String(params.page));
+  if (params.limit) qs.set("limit", String(params.limit));
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return apiRequest<{
+    contacts: CrmContact[];
+    total: number;
+    page: number;
+    limit: number;
+  }>(`/crm/contacts${suffix}`, { tenantId });
+}
+
+export async function createCrmContact(
+  tenantId: string,
+  payload: Record<string, unknown>,
+) {
+  return apiRequest<{ contact: CrmContact }>("/crm/contacts", {
+    method: "POST",
+    tenantId,
+    body: payload,
+  });
+}
+
+export async function updateCrmContact(
+  tenantId: string,
+  contactId: string,
+  payload: Record<string, unknown>,
+) {
+  return apiRequest<{ contact: CrmContact }>(`/crm/contacts/${contactId}`, {
+    method: "PATCH",
+    tenantId,
+    body: payload,
+  });
+}
+
+export async function archiveCrmContact(tenantId: string, contactId: string) {
+  return apiRequest<{ contact: CrmContact }>(`/crm/contacts/${contactId}/archive`, {
+    method: "POST",
+    tenantId,
+  });
+}
+
+export async function unarchiveCrmContact(tenantId: string, contactId: string) {
+  return apiRequest<{ contact: CrmContact }>(`/crm/contacts/${contactId}/unarchive`, {
+    method: "POST",
+    tenantId,
+  });
+}
+
+export async function assignCrmContactTags(
+  tenantId: string,
+  contactId: string,
+  tagIds: string[],
+) {
+  return apiRequest<{ contact: CrmContact }>(`/crm/contacts/${contactId}/tags`, {
+    method: "POST",
+    tenantId,
+    body: { tagIds },
+  });
+}
+
+export async function removeCrmContactTag(
+  tenantId: string,
+  contactId: string,
+  tagId: string,
+) {
+  return apiRequest<{ contact: CrmContact }>(`/crm/contacts/${contactId}/tags/${tagId}`, {
+    method: "DELETE",
+    tenantId,
+  });
+}

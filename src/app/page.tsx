@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { CrmContactsSection } from "@/components/crm/CrmContactsSection";
+import { CrmFieldSettingsSection } from "@/components/crm/CrmFieldSettingsSection";
 import {
   API_BASE_URL,
   type AuthUser,
@@ -79,6 +81,9 @@ export default function HomePage() {
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<"instances" | "crm-contacts" | "crm-fields">(
+    "instances",
+  );
 
   const syncInstancesWithStatus = useCallback(
     async (tenantId: string) => {
@@ -539,6 +544,64 @@ export default function HomePage() {
           </div>
         </section>
 
+        {/* Section Navigation Tabs */}
+        <div className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm">
+          <button
+            type="button"
+            onClick={() => setActiveTab("instances")}
+            className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
+              activeTab === "instances"
+                ? "bg-emerald-600 text-white"
+                : "text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            WhatsApp Instances
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("crm-contacts")}
+            className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
+              activeTab === "crm-contacts"
+                ? "bg-emerald-600 text-white"
+                : "text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            CRM Contacts
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("crm-fields")}
+            className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
+              activeTab === "crm-fields"
+                ? "bg-emerald-600 text-white"
+                : "text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            CRM Field Settings
+          </button>
+        </div>
+
+        {activeTab === "crm-contacts" && activeTenant && (
+          <CrmContactsSection
+            tenantId={activeTenant.id}
+            tenantName={activeTenant.name}
+            onError={setErrorMsg}
+            onInfo={setInfoMsg}
+          />
+        )}
+
+        {activeTab === "crm-fields" && activeTenant && (
+          <CrmFieldSettingsSection
+            tenantId={activeTenant.id}
+            tenantName={activeTenant.name}
+            canManageFields={activeTenant.role === "OWNER" || activeTenant.role === "ADMIN"}
+            onError={setErrorMsg}
+            onInfo={setInfoMsg}
+          />
+        )}
+
+        {activeTab === "instances" && (
+          <>
         {/* Create WhatsApp Instance */}
         <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="text-base font-semibold text-slate-900">
@@ -720,6 +783,8 @@ export default function HomePage() {
             </div>
           )}
         </section>
+          </>
+        )}
       </div>
     </main>
   );
